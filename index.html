@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Purk torudega - Pascali seaduse simulatsioon</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --line: #cfd8e3;
+      --text: #1f2937;
+      --muted: #5b6472;
+      --accent: #2563eb;
+      --water: #67b7ff;
+      --glass: rgba(180, 210, 235, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 16px;
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    .panel, .stage-wrap {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+    }
+
+    .panel {
+      padding: 16px;
+      overflow: auto;
+    }
+
+    h1 {
+      font-size: 22px;
+      margin: 0 0 6px;
+    }
+
+    .lead {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+      margin-bottom: 16px;
+    }
+
+    h2 {
+      font-size: 16px;
+      margin: 18px 0 10px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 6px;
+    }
+
+    .row { margin-bottom: 12px; }
+
+    label {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .value {
+      color: var(--accent);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    input[type="range"], select { width: 100%; }
+    input[type="checkbox"] { transform: scale(1.1); }
+
+    .inline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      background: #fafcff;
+    }
+
+    .btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--accent);
+      color: white;
+    }
+
+    button.secondary {
+      background: #e9eef7;
+      color: var(--text);
+    }
+
+    .stage-wrap {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      min-height: calc(100vh - 32px);
+      overflow: hidden;
+    }
+
+    .stage-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .stage-head strong { font-size: 16px; }
+    .stage-head span { color: var(--muted); font-size: 13px; }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: linear-gradient(to bottom, #f9fbff 0%, #f4f8ff 100%);
+    }
+
+    .readout {
+      border-top: 1px solid var(--line);
+      padding: 12px 16px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(120px, 1fr));
+      gap: 10px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      background: #fbfdff;
+    }
+
+    .card .k {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+
+    .card .v {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .note {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    @media (max-width: 1000px) {
+      .app { grid-template-columns: 1fr; }
+      .stage-wrap { min-height: 70vh; }
+      .readout { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="panel">
+      <h1>Purk torudega</h1>
+      <div class="lead">
+        Interaktiivne simulatsioon Pascali seaduse demonstreerimiseks. Muuda parameetreid ja vaata, kuidas lisarõhk kandub vedelikus edasi ning kuidas vedelik tõuseb torudes.
+      </div>
+ 
+      <h2>Vedelik</h2>
+      <div class="row">
+        <label for="liquidType">Vedelik <span class="value" id="liquidTypeVal">Vesi</span></label>
+        <select id="liquidType">
+          <option value="water">Vesi</option>
+          <option value="oil">Õli</option>
+          <option value="glycerin">Glütserool</option>
+          <option value="ethanol">Etanool</option>
+        </select>
+      </div>
+
+      <div class="row">
+        <label for="fillLevel">Täitetase <span class="value" id="fillLevelVal">60 %</span></label>
+        <input id="fillLevel" type="range" min="25" max="85" step="1" value="60" />
+      </div>
+
+      <div class="row">
+        <label for="gravity">Raskuskiirendus g <span class="value" id="gravityVal">9.81 m/s²</span></label>
+        <input id="gravity" type="range" min="1.6" max="24" step="0.01" value="9.81" />
+      </div>
+
+      <h2>Anum</h2>
+      <div class="row">
+        <label for="jarWidth">Anuma laius <span class="value" id="jarWidthVal">180 mm</span></label>
+        <input id="jarWidth" type="range" min="100" max="280" step="5" value="180" />
+      </div>
+
+      <div class="row">
+        <label for="jarHeight">Anuma kõrgus <span class="value" id="jarHeightVal">260 mm</span></label>
+        <input id="jarHeight" type="range" min="160" max="360" step="5" value="260" />
+      </div>
+
+      <h2>Torud</h2>
+      <div class="row">
+        <label for="tubeCount">Torude arv <span class="value" id="tubeCountVal">4</span></label>
+        <input id="tubeCount" type="range" min="1" max="6" step="1" value="4" />
+      </div>
+
+      <div class="row">
+        <label for="tubeDiameter">Torude siseläbimõõt <span class="value" id="tubeDiameterVal">12 mm</span></label>
+        <input id="tubeDiameter" type="range" min="4" max="24" step="1" value="12" />
+      </div>
+
+      <div id="tubeControls"></div>
+
+      <div class="inline"><span>Näita torude silte</span><input id="showLabels" type="checkbox" checked /></div>
+      <div class="inline"><span>Näita rõhunoolekesi</span><input id="showArrows" type="checkbox" checked /></div>
+      <div class="inline"><span>Näita veetaseme skaalat</span><input id="showScale" type="checkbox" checked /></div>
+      <div class="inline"><span>Näita mõõdutabelit</span><input id="showTubeTable" type="checkbox" checked /></div>
+
+      <h2>Lisarõhk</h2>
+      <div class="row">
+        <label for="pressure">Ballooni lisarõhk <span class="value" id="pressureVal">0.0 kPa</span></label>
+        <input id="pressure" type="range" min="0" max="12" step="0.1" value="0" />
+      </div>
+
+      <div class="row">
+        <label for="pumpSpeed">Rõhu muutumise kiirus <span class="value" id="pumpSpeedVal">1.0×</span></label>
+        <input id="pumpSpeed" type="range" min="0.2" max="3" step="0.1" value="1" />
+      </div>
+
+      <div class="btns">
+        <button id="pumpBtn">Pumpa rõhk sisse</button>
+        <button id="releaseBtn" class="secondary">Lase rõhk välja</button>
+        <button id="resetBtn" class="secondary">Taasta algseaded</button>
+      </div>
+
+      <div class="note">
+        <strong>Fakt:</strong> ideaaljuhul määrab torus tõusva vedeliku kõrguse valem <em>h = Δp / (ρg)</em>.<br>
+        <strong>Tõlgendus:</strong> väiksema tihedusega vedelik tõuseb sama lisarõhu korral kõrgemale.
+      </div>
+    </aside>
+
+    <section class="stage-wrap">
+      <div class="stage-head">
+        <div>
+          <strong>Simulatsioonivaade</strong><br />
+          <span>Rõhk kandub vedelikus kõikides suundades edasi.</span>
+        </div>
+        <div class="legend">
+          <span><i class="dot" style="background:#67b7ff"></i>Vedelik</span>
+          <span><i class="dot" style="background:#2563eb"></i>Lisatud rõhk</span>
+          <span><i class="dot" style="background:#8b5cf6"></i>Torudes tõusev vedelik</span>
+        </div>
+      </div>
+
+      <canvas id="simCanvas" width="1100" height="760"></canvas>
+
+      <div class="readout">
+        <div class="card">
+          <div class="k">Tegelik lisarõhk</div>
+          <div class="v" id="outPressure">0.0 kPa</div>
+        </div>
+        <div class="card">
+          <div class="k">Vedeliku tihedus</div>
+          <div class="v" id="outDensity">1000 kg/m³</div>
+        </div>
+        <div class="card">
+          <div class="k">Teoreetiline tõus</div>
+          <div class="v" id="outRise">0.0 cm</div>
+        </div>
+        <div class="card">
+          <div class="k">Kommentaar</div>
+          <div class="v" id="outComment" style="font-size:15px; line-height:1.25;">Rõhku pole lisatud.</div>
+        </div>
+      </div>
+
+      <div id="tubeTableWrap" style="padding:12px 16px; border-top:1px solid var(--line); background:#ffffff;">
+        <div style="font-weight:700; margin-bottom:8px;">Torude mõõdutabel</div>
+        <div id="tubeTable"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const liquidData = {
+      water: { name: 'Vesi', density: 1000, color: '#67b7ff' },
+      oil: { name: 'Õli', density: 900, color: '#f3c96b' },
+      glycerin: { name: 'Glütserool', density: 1260, color: '#9cc7ff' },
+      ethanol: { name: 'Etanool', density: 789, color: '#b8f0ff' }
+    };
+
+    const defaults = {
+      liquidType: 'water',
+      fillLevel: 60,
+      gravity: 9.81,
+      jarWidth: 180,
+      jarHeight: 260,
+      tubeCount: 4,
+      tubeDiameter: 12,
+      pressure: 0,
+      pumpSpeed: 1,
+      showLabels: true,
+      showArrows: true,
+      showScale: true,
+      showTubeTable: true
+    };
+
+    const els = {};
+    [
+      'liquidType','fillLevel','gravity','jarWidth','jarHeight','tubeCount','tubeDiameter',
+      'pressure','pumpSpeed','showLabels','showArrows','showScale','showTubeTable',
+      'pumpBtn','releaseBtn','resetBtn','tubeControls','tubeTable','tubeTableWrap',
+      'liquidTypeVal','fillLevelVal','gravityVal','jarWidthVal','jarHeightVal','tubeCountVal','tubeDiameterVal','pressureVal','pumpSpeedVal',
+      'outPressure','outDensity','outRise','outComment'
+    ].forEach(id => els[id] = document.getElementById(id));
+
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let state = {
+      ...defaults,
+      actualPressure: 0,
+      targetPressure: 0,
+      pumping: false,
+      pumpAccumulator: 0,
+      tubeConfigs: [
+        { type: 'down' },
+        { type: 'side' },
+        { type: 'up' },
+        { type: 'air' },
+        { type: 'down' },
+        { type: 'side' }
+      ]
+    };
+
+    function syncFromUI() {
+      state.liquidType = els.liquidType.value;
+      state.fillLevel = parseFloat(els.fillLevel.value);
+      state.gravity = parseFloat(els.gravity.value);
+      state.jarWidth = parseFloat(els.jarWidth.value);
+      state.jarHeight = parseFloat(els.jarHeight.value);
+      state.tubeCount = parseInt(els.tubeCount.value, 10);
+      state.tubeDiameter = parseFloat(els.tubeDiameter.value);
+      state.pressure = parseFloat(els.pressure.value);
+      state.pumpSpeed = parseFloat(els.pumpSpeed.value);
+      state.showLabels = els.showLabels.checked;
+      state.showArrows = els.showArrows.checked;
+      state.showScale = els.showScale.checked;
+      state.showTubeTable = els.showTubeTable.checked;
+
+      for (let i = 0; i < 6; i++) {
+        const sel = document.getElementById(`tubeType${i}`);
+        if (sel) state.tubeConfigs[i].type = sel.value;
+      }
+      updateLabels();
+      renderTubeTable([]);
+    }
+
+    function updateLabels() {
+      els.liquidTypeVal.textContent = liquidData[state.liquidType].name;
+      els.fillLevelVal.textContent = `${state.fillLevel.toFixed(0)} %`;
+      els.gravityVal.textContent = `${state.gravity.toFixed(2)} m/s²`;
+      els.jarWidthVal.textContent = `${state.jarWidth.toFixed(0)} mm`;
+      els.jarHeightVal.textContent = `${state.jarHeight.toFixed(0)} mm`;
+      els.tubeCountVal.textContent = `${state.tubeCount}`;
+      els.tubeDiameterVal.textContent = `${state.tubeDiameter.toFixed(0)} mm`;
+      els.pressureVal.textContent = `${state.pressure.toFixed(1)} kPa`;
+      els.pumpSpeedVal.textContent = `${state.pumpSpeed.toFixed(1)}×`;
+      els.tubeTableWrap.style.display = state.showTubeTable ? 'block' : 'none';
+    }
+
+    function renderTubeControls() {
+      const names = ['1','2','3','4','5','6'];
+      const typeLabels = {
+        down: 'Alla',
+        side: 'Küljele',
+        up: 'Üles',
+        air: 'Ainult õhus'
+      };
+      let html = '<div style="font-size:13px; color:var(--muted); margin-bottom:8px;">Määra iga toru tüüp eraldi.</div>';
+      for (let i = 0; i < state.tubeCount; i++) {
+        const current = state.tubeConfigs[i].type;
+        html += `<div class="row"><label for="tubeType${i}">Toru ${names[i]} tüüp</label><select id="tubeType${i}">
+          <option value="down" ${current==='down'?'selected':''}>${typeLabels.down}</option>
+          <option value="side" ${current==='side'?'selected':''}>${typeLabels.side}</option>
+          <option value="up" ${current==='up'?'selected':''}>${typeLabels.up}</option>
+          <option value="air" ${current==='air'?'selected':''}>${typeLabels.air}</option>
+        </select></div>`;
+      }
+      els.tubeControls.innerHTML = html;
+      for (let i = 0; i < state.tubeCount; i++) {
+        const sel = document.getElementById(`tubeType${i}`);
+        if (sel) sel.addEventListener('input', syncFromUI);
+      }
+    }
+
+    function renderTubeTable(rows) {
+      if (!state.showTubeTable) return;
+      if (!rows.length) {
+        rows = Array.from({ length: state.tubeCount }, (_, i) => ({
+          name: i + 1,
+          type: state.tubeConfigs[i].type,
+          connected: state.tubeConfigs[i].type !== 'air',
+          riseCm: 0,
+          note: state.tubeConfigs[i].type === 'air' ? 'Ei ulatu vedelikku' : 'Rõhku pole lisatud'
+        }));
+      }
+      const typeText = { down: 'Alla', side: 'Küljele', up: 'Üles', air: 'Ainult õhus' };
+      let html = '<table style="width:100%; border-collapse:collapse; font-size:13px;">';
+      html += '<tr style="background:#f7faff;"><th style="text-align:left; border:1px solid var(--line); padding:6px;">Toru</th><th style="text-align:left; border:1px solid var(--line); padding:6px;">Tüüp</th><th style="text-align:left; border:1px solid var(--line); padding:6px;">Ühendus vedelikuga</th><th style="text-align:left; border:1px solid var(--line); padding:6px;">Tõus</th><th style="text-align:left; border:1px solid var(--line); padding:6px;">Märkus</th></tr>';
+      rows.forEach(r => {
+        html += `<tr>
+          <td style="border:1px solid var(--line); padding:6px;">${r.name}</td>
+          <td style="border:1px solid var(--line); padding:6px;">${typeText[r.type] || r.type}</td>
+          <td style="border:1px solid var(--line); padding:6px;">${r.connected ? 'Jah' : 'Ei'}</td>
+          <td style="border:1px solid var(--line); padding:6px;">${r.riseCm.toFixed(1)} cm</td>
+          <td style="border:1px solid var(--line); padding:6px;">${r.note}</td>
+        </tr>`;
+      });
+      html += '</table>';
+      els.tubeTable.innerHTML = html;
+    }
+
+    function setDefaults() {
+      Object.entries(defaults).forEach(([k, v]) => {
+        if (typeof v === 'boolean') els[k].checked = v;
+        else els[k].value = v;
+      });
+      state.tubeConfigs = [
+        { type: 'down' },
+        { type: 'side' },
+        { type: 'up' },
+        { type: 'air' },
+        { type: 'down' },
+        { type: 'side' }
+      ];
+      renderTubeControls();
+      syncFromUI();
+      state.actualPressure = 0;
+      state.targetPressure = 0;
+      state.pumping = false;
+      state.pumpAccumulator = 0;
+      els.pressure.value = 0;
+      updateLabels();
+      renderTubeTable([]);
+    }
+
+    Object.keys(els).forEach(id => {
+      const el = els[id];
+      if (!el) return;
+      if (['INPUT','SELECT'].includes(el.tagName)) {
+        el.addEventListener('input', () => {
+          if (id === 'tubeCount') renderTubeControls();
+          syncFromUI();
+          if (id === 'pressure' && !state.pumping) {
+            state.targetPressure = state.pressure;
+          }
+        });
+      }
+    });
+
+    function startPump() {
+      syncFromUI();
+      state.pumping = true;
+    }
+
+    function stopPump() {
+      state.pumping = false;
+    }
+
+    els.pumpBtn.addEventListener('mousedown', startPump);
+    els.pumpBtn.addEventListener('touchstart', (e) => { e.preventDefault(); startPump(); }, { passive: false });
+    window.addEventListener('mouseup', stopPump);
+    window.addEventListener('touchend', stopPump);
+    els.pumpBtn.addEventListener('mouseleave', () => {
+      if (!state.pumping) return;
+    });
+    els.pumpBtn.addEventListener('click', () => {
+      if (!state.pumping) {
+        syncFromUI();
+        state.targetPressure = Math.min(12, state.targetPressure + 1);
+        els.pressure.value = state.targetPressure.toFixed(1);
+        state.pressure = state.targetPressure;
+        updateLabels();
+      }
+    });
+
+    els.releaseBtn.addEventListener('click', () => {
+      state.pumping = false;
+      state.targetPressure = 0;
+      els.pressure.value = 0;
+      state.pressure = 0;
+      updateLabels();
+    });
+
+    els.resetBtn.addEventListener('click', setDefaults);
+
+    function roundRectPath(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawArrow(x1, y1, x2, y2, color = '#2563eb') {
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      const head = 8;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - head * Math.cos(angle - Math.PI / 6), y2 - head * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(x2 - head * Math.cos(angle + Math.PI / 6), y2 - head * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function getRiseMeters() {
+      const rho = liquidData[state.liquidType].density;
+      const deltaP = state.actualPressure * 1000;
+      return deltaP / (rho * state.gravity);
+    }
+
+    function drawTubeLiquid(x, bottomY, topY, width) {
+      ctx.strokeStyle = '#8b5cf6';
+      ctx.lineWidth = Math.max(3, width * 0.78);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, bottomY);
+      ctx.lineTo(x, topY);
+      ctx.stroke();
+    }
+
+    function draw() {
+      const tubeRows = [];
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const cx = canvas.width * 0.52;
+      const bottom = canvas.height * 0.82;
+      const pxPerMm = 1.35;
+      const jarW = state.jarWidth * pxPerMm;
+      const jarH = state.jarHeight * pxPerMm;
+      const jarX = cx - jarW / 2;
+      const jarY = bottom - jarH;
+      const neckW = jarW * 0.30;
+      const neckH = jarH * 0.16;
+      const neckX = cx - neckW / 2;
+      const neckY = jarY - neckH * 0.10;
+      const corkH = 28;
+      const corkY = jarY + 28;
+      const fillY = bottom - jarH * (state.fillLevel / 100);
+      const liquidColor = liquidData[state.liquidType].color;
+      const tubeR = Math.max(4, state.tubeDiameter * 0.45);
+      const risePx = Math.min(canvas.height * 0.45, getRiseMeters() * 1000 * pxPerMm);
+      const actualRiseCm = getRiseMeters() * 100;
+
+      // Põrand
+      ctx.fillStyle = '#e8eef7';
+      ctx.fillRect(0, bottom + 2, canvas.width, canvas.height - bottom);
+
+      // Purgi keha
+      ctx.save();
+      roundRectPath(jarX, jarY, jarW, jarH, 28);
+      ctx.fillStyle = 'rgba(180, 210, 235, 0.12)';
+      ctx.fill();
+      ctx.strokeStyle = '#6f7f95';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+
+      // Kael
+      ctx.save();
+      roundRectPath(neckX, neckY, neckW, (corkY - neckY) + 12, 12);
+      ctx.fillStyle = 'rgba(180, 210, 235, 0.10)';
+      ctx.fill();
+      ctx.strokeStyle = '#6f7f95';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+
+      // Kork
+      ctx.fillStyle = '#7d5b43';
+      ctx.fillRect(neckX - 18, corkY, neckW + 36, corkH);
+
+      // Vedelik purgis
+      ctx.save();
+      roundRectPath(jarX, jarY, jarW, jarH, 28);
+      ctx.clip();
+      ctx.fillStyle = liquidColor;
+      ctx.fillRect(jarX, fillY, jarW, bottom - fillY);
+      ctx.globalAlpha = 0.14;
+      for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(jarX + i * 36, fillY + 8 + (i % 2) * 8, 18, bottom - fillY - 10);
+      }
+      ctx.restore();
+
+      // Õhuruum purgis
+      ctx.save();
+      roundRectPath(jarX, jarY, jarW, jarH, 28);
+      ctx.clip();
+      const alpha = Math.min(0.26, state.actualPressure / 40);
+      ctx.fillStyle = `rgba(37, 99, 235, ${alpha})`;
+      ctx.fillRect(jarX, jarY, jarW, fillY - jarY);
+      ctx.restore();
+
+      // Toru A ja balloon B
+      const aX = neckX + neckW * 0.84;
+      const aTop = corkY - 10;
+      ctx.strokeStyle = '#4b5563';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(aX, corkY + corkH / 2);
+      ctx.lineTo(aX, aTop);
+      ctx.lineTo(aX + 68, aTop);
+      ctx.stroke();
+
+      const balloonCx = aX + 116;
+      const balloonCy = aTop;
+      const balloonScale = Math.max(0.75, 1 - state.actualPressure / 30);
+      ctx.save();
+      ctx.translate(balloonCx, balloonCy);
+      ctx.scale(balloonScale, balloonScale);
+      ctx.fillStyle = '#d9dde5';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 34, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#808999';
+      ctx.stroke();
+      ctx.restore();
+
+      // Torud
+      const count = state.tubeCount;
+      const spacing = Math.min(64, jarW / Math.max(2.4, count));
+      const startX = cx - ((count - 1) * spacing) / 2;
+      const tubeTop = corkY - 110;
+      const labels = ['1', '2', '3', '4', '5', '6'];
+
+      for (let i = 0; i < count; i++) {
+        const x = startX + i * spacing;
+        const tubeType = state.tubeConfigs[i].type;
+
+        ctx.lineWidth = tubeR * 2 + 3;
+        ctx.strokeStyle = '#dfe7f1';
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x, tubeTop);
+        ctx.lineTo(x, corkY + corkH / 2);
+        if (tubeType === 'down') {
+          ctx.lineTo(x, bottom - 40);
+        } else if (tubeType === 'side') {
+          ctx.lineTo(x, bottom - 44);
+          ctx.lineTo(x + 34, bottom - 44);
+        } else if (tubeType === 'up') {
+          ctx.lineTo(x, fillY + 40);
+          ctx.lineTo(x + 24, fillY + 40);
+          ctx.lineTo(x + 24, fillY + 4);
+        } else {
+          ctx.lineTo(x, jarY + 85);
+        }
+        ctx.stroke();
+
+        ctx.lineWidth = tubeR * 2;
+        ctx.strokeStyle = '#f8fbff';
+        ctx.beginPath();
+        ctx.moveTo(x, tubeTop);
+        ctx.lineTo(x, corkY + corkH / 2);
+        if (tubeType === 'down') {
+          ctx.lineTo(x, bottom - 40);
+        } else if (tubeType === 'side') {
+          ctx.lineTo(x, bottom - 44);
+          ctx.lineTo(x + 34, bottom - 44);
+        } else if (tubeType === 'up') {
+          ctx.lineTo(x, fillY + 40);
+          ctx.lineTo(x + 24, fillY + 40);
+          ctx.lineTo(x + 24, fillY + 4);
+        } else {
+          ctx.lineTo(x, jarY + 85);
+        }
+        ctx.stroke();
+
+        const topY = Math.max(tubeTop + 6, fillY - risePx);
+        let connected = false;
+        let note = 'Ei ulatu vedelikku';
+        if (tubeType === 'down') {
+          connected = true;
+          drawTubeLiquid(x, bottom - 40, topY, tubeR * 2);
+          note = state.actualPressure > 0.02 ? 'Vesi tõuseb püsttorus' : 'Ootab rõhu lisamist';
+        } else if (tubeType === 'side') {
+          connected = true;
+          drawTubeLiquid(x, bottom - 44, topY, tubeR * 2);
+          note = state.actualPressure > 0.02 ? 'Külgtorul sama veesamba kõrgus' : 'Ootab rõhu lisamist';
+        } else if (tubeType === 'up') {
+          connected = true;
+          const bottomY = fillY + 40;
+          drawTubeLiquid(x, bottomY, topY, tubeR * 2);
+          ctx.strokeStyle = '#8b5cf6';
+          ctx.lineWidth = Math.max(3, tubeR * 0.78);
+          ctx.beginPath();
+          ctx.moveTo(x, bottomY);
+          ctx.lineTo(x + 24, bottomY);
+          ctx.lineTo(x + 24, fillY + 4);
+          ctx.stroke();
+          note = state.actualPressure > 0.02 ? 'Ülespööratud torus sama veesammas' : 'Ootab rõhu lisamist';
+        }
+
+        tubeRows.push({
+          name: i + 1,
+          type: tubeType,
+          connected,
+          riseCm: connected ? actualRiseCm : 0,
+          note
+        });
+
+        if (state.showLabels) {
+          ctx.fillStyle = '#111827';
+          ctx.font = 'bold 20px Arial';
+          ctx.fillText(labels[i], x - 6, jarY + jarH * 0.55 + (i % 2) * 26);
+        }
+      }
+
+      renderTubeTable(tubeRows);
+
+      if (state.showLabels) {
+        ctx.fillStyle = '#111827';
+        ctx.font = 'bold 20px Arial';
+        ctx.fillText('A', aX - 18, jarY + jarH * 0.36);
+        ctx.fillText('B', balloonCx + 26, balloonCy + 6);
+      }
+
+      if (state.showArrows && state.actualPressure > 0.02) {
+        const arrows = [
+          [cx - 70, jarY + 78, cx - 40, jarY + 118],
+          [cx + 60, jarY + 84, cx + 35, jarY + 124],
+          [cx, jarY + 66, cx, jarY + 110],
+          [cx - 20, jarY + 138, cx - 20, jarY + 188],
+          [cx + 30, jarY + 144, cx + 30, jarY + 192],
+          [cx - 86, fillY + 34, cx - 38, fillY + 34],
+          [cx + 86, fillY + 42, cx + 38, fillY + 42]
+        ];
+        arrows.forEach(a => drawArrow(...a));
+      }
+
+      if (state.showScale) {
+        ctx.strokeStyle = '#9aa6b2';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(jarX - 46, jarY);
+        ctx.lineTo(jarX - 46, bottom);
+        ctx.stroke();
+        const steps = 10;
+        for (let i = 0; i <= steps; i++) {
+          const y = bottom - (jarH / steps) * i;
+          ctx.beginPath();
+          ctx.moveTo(jarX - 52, y);
+          ctx.lineTo(jarX - 38, y);
+          ctx.stroke();
+          const mm = Math.round((state.jarHeight / steps) * i);
+          ctx.fillStyle = '#6b7280';
+          ctx.font = '12px Arial';
+          ctx.fillText(`${mm} mm`, jarX - 92, y + 4);
+        }
+      }
+
+      ctx.fillStyle = '#374151';
+      ctx.font = '15px Arial';
+      ctx.fillText('Atmosfäärirõhk torude ülaosas', 40, 48);
+      ctx.fillText(`Lisatud rõhk purgis: ${state.actualPressure.toFixed(1)} kPa`, 40, 72);
+      ctx.fillText(`Teoreetiline tõus: ${actualRiseCm.toFixed(1)} cm`, 40, 96);
+
+      const rho = liquidData[state.liquidType].density;
+      els.outPressure.textContent = `${state.actualPressure.toFixed(1)} kPa`;
+      els.outDensity.textContent = `${rho} kg/m³`;
+      els.outRise.textContent = `${actualRiseCm.toFixed(1)} cm`;
+
+      let comment = 'Rõhku pole lisatud.';
+      if (state.actualPressure > 0.02) {
+        if (rho < 900) comment = 'Madalama tihedusega vedelik tõuseb samal rõhul kõrgemale.';
+        else if (rho > 1100) comment = 'Suurema tihedusega vedelik tõuseb samal rõhul vähem.';
+        else comment = 'Rõhu kasv kandub vedelikus kõigis suundades edasi.';
+      }
+      els.outComment.textContent = comment;
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (state.pumping) {
+        state.pumpAccumulator += dt * 2.4 * state.pumpSpeed;
+        if (state.pumpAccumulator >= 0.1) {
+          state.targetPressure = Math.min(12, state.targetPressure + state.pumpAccumulator);
+          state.pumpAccumulator = 0;
+          els.pressure.value = state.targetPressure.toFixed(1);
+          state.pressure = state.targetPressure;
+          updateLabels();
+        }
+      }
+
+      const diff = state.targetPressure - state.actualPressure;
+      state.actualPressure += diff * Math.min(1, dt * 2.4 * state.pumpSpeed);
+      if (Math.abs(diff) < 0.005) state.actualPressure = state.targetPressure;
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    setDefaults();
+    renderTubeControls();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
